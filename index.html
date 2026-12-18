@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gudang Dok Abadi</title>
+<meta name="theme-color" content="#0E3A5F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gudang">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="config.js"></script>
+<style>
+  :root { --navy: #0E3A5F; --ink: #1C2B39; --line: #E3DED3; --bg: #F7F4EE; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--navy); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* aplikasi memenuhi layar; jarak aman untuk poni/garis bawah iPhone */
+  #app { position: fixed; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); }
+  #app iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+  .panel { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: var(--navy); color: #fff; text-align: center; }
+  .panel.on { display: flex; }
+  .card { max-width: 420px; }
+  .card img { width: 96px; height: 96px; border-radius: 22px; background: #fff; }
+  .card h1 { font-size: 22px; margin: 16px 0 8px; }
+  .card p { color: #C9D6E2; line-height: 1.5; margin: 0 0 14px; font-size: 15px; }
+  .btn { display: inline-block; border: 0; border-radius: 12px; padding: 12px 18px; font: inherit; font-weight: 700; background: #F5B574; color: var(--ink); cursor: pointer; }
+  .ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); }
+  #pasang { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); display: none; gap: 8px; align-items: center; background: #fff; color: var(--ink); border-radius: 14px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); font-size: 14px; z-index: 5; max-width: calc(100% - 24px); }
+  #pasang.on { display: flex; }
+  #pasang .btn { padding: 8px 12px; }
+  #pasang .x { background: none; border: 0; font-size: 20px; color: #667; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div class="panel" id="offline" role="alert">
+  <div class="card"><img src="icon-192.png" alt=""><h1>Tidak ada koneksi internet</h1><p>Aplikasi gudang butuh internet untuk mengambil dan menyimpan data. Periksa sinyal atau Wi-Fi, lalu coba lagi.</p><button class="btn" onclick="location.reload()">Coba lagi</button></div>
+</div>
+<div class="panel" id="belum">
+  <div class="card"><img src="icon-192.png" alt=""><h1>Alamat aplikasi belum diisi</h1><p>Isi URL aplikasi web Apps Script di file <b>config.js</b>, lalu muat ulang halaman ini.</p></div>
+</div>
+
+<div id="pasang" role="dialog" aria-label="Pasang aplikasi">
+  <span id="pasang-teks">Pasang aplikasi Gudang di perangkat ini?</span>
+  <button class="btn" id="pasang-ok">Instal</button>
+  <button class="x" id="pasang-x" aria-label="Tutup">×</button>
+</div>
+
+<script>
+(function () {
+  var url = window.APP_URL || '';
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  function show(id) { document.getElementById(id).classList.add('on'); }
+  if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(url)) { show('belum'); return; }
+  if (!navigator.onLine) { show('offline'); }
+  else {
+    var f = document.createElement('iframe');
+    f.src = url; f.title = 'Sistem Gudang';
+    f.allow = 'clipboard-write; fullscreen';
+    document.getElementById('app').appendChild(f);
+  }
+  window.addEventListener('offline', function () { show('offline'); });
+  window.addEventListener('online', function () { location.reload(); });
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // tombol pasang (Android & komputer); iPhone diberi petunjuk manual
+  var tutup = false; try { tutup = localStorage.getItem('gudang-pasang-tutup') === '1'; } catch (e) {}
+  var bar = document.getElementById('pasang'), teks = document.getElementById('pasang-teks'), ok = document.getElementById('pasang-ok');
+  document.getElementById('pasang-x').onclick = function () { bar.classList.remove('on'); try { localStorage.setItem('gudang-pasang-tutup', '1'); } catch (e) {} };
+  var evt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); evt = e;
+    if (!tutup && !standalone) bar.classList.add('on');
+  });
+  ok.onclick = function () {
+    if (!evt) return;
+    evt.prompt(); evt.userChoice.then(function () { bar.classList.remove('on'); evt = null; });
+  };
+  window.addEventListener('appinstalled', function () { bar.classList.remove('on'); });
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !standalone && !tutup) {
+    teks.innerHTML = 'Pasang di iPhone: ketuk <b>Bagikan</b> lalu <b>Tambahkan ke Layar Utama</b>.';
+    ok.style.display = 'none'; bar.classList.add('on');
+  }
+})();
+</script>
+</body>
+</html>
